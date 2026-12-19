@@ -277,6 +277,11 @@ install_kiosk_packages() {
         seatd dbus-user-session xdg-user-dirs \
         chromium grim mpv
 
+    # wlopm is a separate package from weston on Debian Trixie and was
+    # previously missing — screen-off via mark2-httpd.py silently did nothing.
+    # (mark2_display_power.py falls back to sysfs backlight control if absent.)
+    apt_install wlopm || warn "wlopm not available — will fall back to sysfs backlight control"
+
     # Chromium GPU fix for Pi4 + Debian Trixie:
     # Debian's /usr/bin/chromium wrapper sets want_gles=1 which appends
     # --use-angle=gles to CHROMIUM_FLAGS. However "gles" is not a valid
@@ -384,6 +389,38 @@ configure_kiosk() {
     cp "${SCRIPT_DIR}/lib/mark2-httpd.py" "${USER_HOME}/mark2-httpd.py"
     chmod +x "${USER_HOME}/mark2-httpd.py"
     log "Installed ~/mark2-httpd.py (backlight control server)"
+
+    # ── Display power module + idle monitor daemon ──
+    # Fixes: nothing called /screen-off after combined.html was removed, and
+    # the old code targeted HDMI-A-1 instead of DSI-1. The idle monitor
+    # watches input devices and blanks the panel after SCREEN_BLANK_SECONDS.
+    cp "${SCRIPT_DIR}/lib/mark2_display_power.py" "${USER_HOME}/mark2_display_power.py"
+    cp "${SCRIPT_DIR}/lib/mark2-idle-monitor.py"  "${USER_HOME}/mark2-idle-monitor.py"
+    chmod +x "${USER_HOME}/mark2_display_power.py" "${USER_HOME}/mark2-idle-monitor.py"
+    log "Installed ~/mark2_display_power.py + ~/mark2-idle-monitor.py"
+
+    cat > "${SYSTEMD_USER_DIR}/mark2-idle-monitor.service" << EOF
+[Unit]
+Description=Mark II screen idle monitor (blank after SCREEN_BLANK_SECONDS)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 ${USER_HOME}/mark2-idle-monitor.py
+Restart=always
+RestartSec=5
+# File logging: journald shows no entries for user units on this system,
+# so append to a file the user can actually read.
+StandardOutput=append:/tmp/mark2-idle-monitor.log
+StandardError=append:/tmp/mark2-idle-monitor.log
+
+[Install]
+WantedBy=default.target
+EOF
+
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user enable --quiet mark2-idle-monitor.service 2>/dev/null || true
+    systemctl --user restart mark2-idle-monitor.service 2>/dev/null || true
+    log "Idle monitor service installed (mark2-idle-monitor.service)"
 
     # ── kiosk.sh — main display launcher ──
     # Opens HA directly. Face animation runs as a separate overlay window.
