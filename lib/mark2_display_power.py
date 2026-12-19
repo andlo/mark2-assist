@@ -163,6 +163,28 @@ def screen_is_off():
     return bool(readings) and all(b == 0 for b in readings)
 
 
+def ensure_min_brightness(fraction=0.25):
+    """Restore full brightness if a backlight came up stuck dim at boot.
+
+    The I2C panel backlight chip can retain a low PWM value across warm
+    reboots, leaving the screen dim even through Plymouth. Backlights at 0
+    are left alone (that is a deliberate blank). Returns True if fixed."""
+    fixed = False
+    for dev in _sysfs_backlights():
+        try:
+            with open(os.path.join(dev, 'brightness')) as f:
+                cur = int(f.read().strip())
+            with open(os.path.join(dev, 'max_brightness')) as f:
+                max_b = int(f.read().strip())
+            if 0 < cur < max_b * fraction:
+                with open(os.path.join(dev, 'brightness'), 'w') as f:
+                    f.write(str(max_b))
+                fixed = True
+        except Exception:
+            pass
+    return fixed
+
+
 def screen_off():
     """Blank the display. Returns (ok, method) tuple."""
     output = detect_output()
