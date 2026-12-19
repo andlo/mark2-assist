@@ -37,7 +37,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mark2_display_power import screen_off, screen_on, screen_is_off  # noqa: E402
+from mark2_display_power import (screen_off, screen_on, screen_is_off,  # noqa: E402
+                                 ensure_min_brightness)
 
 CONFIG_FILE = os.path.expanduser('~/.config/mark2/config')
 KIOSK_CONFIG_JSON = '/tmp/mark2-kiosk-config.json'
@@ -154,6 +155,8 @@ class InputWatcher:
 
 def main():
     log('starting')
+    if ensure_min_brightness():
+        log('backlight was stuck dim at boot — restored to max')
     watcher = InputWatcher()
     watcher.rescan()
 
