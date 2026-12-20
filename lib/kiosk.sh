@@ -6,6 +6,8 @@
 #   1. Chromium opens Home Assistant directly (homeassistant.local or HA_URL)
 #   2. face.html overlay (optional, FACE_OVERLAY=true) — see note below
 #   3. mark2-httpd.py handles only /screen-on and /screen-off (backlight)
+#   4. mark2-idle-monitor.service blanks the panel after SCREEN_BLANK_SECONDS
+#      of input inactivity (systemd user service, installed by satellite setup)
 #
 # No local HTTP proxy. No combined.html. No iframe embedding.
 # HA handles its own auth and dashboard routing.

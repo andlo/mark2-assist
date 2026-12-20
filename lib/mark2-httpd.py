@@ -6,26 +6,32 @@ Minimal HTTP server on port 8088 for display power management.
 Called by kiosk.sh at boot.
 
 Endpoints:
-  GET /screen-off  → turns off DSI display via wlopm
-  GET /screen-on   → turns on DSI display via wlopm
+  GET /screen-off  → turns off the DSI panel (see mark2_display_power.py)
+  GET /screen-on   → turns on the DSI panel
   GET /sounds/<f>  → serves LVA sound files (used by HA action button)
 
 The face overlay (face.html) reads /tmp/mark2-face-event.json directly
 via file:// — no HTTP proxy needed for that.
 
-Screen blanking is triggered by face.html's inactivity timer
-(SCREEN_BLANK_SECONDS, default 300s = 5 min). It calls these endpoints
-via fetch('http://localhost:8088/screen-off').
+Screen blanking is driven server-side by mark2-idle-monitor.py, which
+watches input devices and calls the same power-control code after
+SCREEN_BLANK_SECONDS of inactivity (default 300s = 5 min). face.html's
+in-page timer also calls these endpoints when the overlay is enabled.
+
+Bug fix notes:
+  - Previously hardcoded `wlopm --off HDMI-A-1` — wrong output (the Mark II
+    panel is DSI-1) and wlopm was not installed, so screen-off was a no-op.
+    Output detection + wlopm/sysfs fallback now live in mark2_display_power.py.
 """
-import http.server, os, subprocess
+import http.server
+import os
+import sys
+
+# mark2_display_power.py is installed next to this file (~/mark2_display_power.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mark2_display_power import screen_off, screen_on  # noqa: E402
 
 PORT = 8088
-
-WAYLAND_ENV = {
-    **os.environ,
-    'WAYLAND_DISPLAY': os.environ.get('WAYLAND_DISPLAY', 'wayland-1'),
-    'XDG_RUNTIME_DIR': f'/run/user/{os.getuid()}',
-}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -36,13 +42,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
 
         if path == '/screen-off':
-            subprocess.Popen(['wlopm', '--off', 'HDMI-A-1'], env=WAYLAND_ENV)
-            self._ok()
+            ok, method = screen_off()
+            print(f'[httpd] screen-off via {method} (ok={ok})', flush=True)
+            self._ok(200 if ok else 500)
             return
 
         if path == '/screen-on':
-            subprocess.Popen(['wlopm', '--on', 'HDMI-A-1'], env=WAYLAND_ENV)
-            self._ok()
+            ok, method = screen_on()
+            print(f'[httpd] screen-on via {method} (ok={ok})', flush=True)
+            self._ok(200 if ok else 500)
             return
 
         # LVA sound files via /sounds/<filename>
@@ -69,8 +77,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(404)
         self.end_headers()
 
-    def _ok(self):
-        self.send_response(200)
+    def _ok(self, code=200):
+        self.send_response(code)
         self.send_header('Content-Length', '0')
         self.end_headers()
 
