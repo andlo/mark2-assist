@@ -11,6 +11,18 @@
   <strong>Repurpose your Mycroft Mark II as a Home Assistant voice satellite with touchscreen kiosk display.</strong>
 </p>
 
+> [!NOTE]
+> **Where this is going: [emkay-bootable](https://github.com/emkay-voice/emkay-bootable).**
+> I'm continuing this work there, as a ready-made image for the Mark II: write it to a USB
+> stick, start it – no install scripts, no reboots between rounds. Its *With Home Assistant*
+> mode is mark2-assist done again: Linux Voice Assistant as an ESPHome satellite, with the face
+> drawn on top of the HA dashboard instead of covering it (#37), and the screen logged in to HA
+> on the device's own page – no token or `allow_bypass_login` (#35, #36). The same image can
+> also be a whole OpenVoiceOS assistant, or a satellite of an Emkay Home.
+>
+> It's an early alpha, but already further along than mark2-assist. mark2-assist stays here and
+> its issues stay open for now; for the image, use emkay-bootable's issues.
+
 ---
 
 **mark2-assist** turns a Mycroft Mark II into a fully-featured Home Assistant voice satellite:
